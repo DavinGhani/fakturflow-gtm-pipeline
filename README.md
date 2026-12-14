@@ -16,7 +16,7 @@ An end-to-end **Go-to-Market (GTM) Engineering pipeline** that automates B2B acc
 ---
 
 > [!NOTE]
-> **Business Context & Portfolio Continuity:** **FakturFlow** is a simulated B2B FinTech SaaS (*Spend Management, Automated Invoicing, & Vendor/Tax Reconciliation*) serving mid-market Indonesian companies (30–250 employees) with high invoice volume—including digital agencies, logistics/3PL operators, contractors/EPC firms, and distributors. This repository is the programmatic engineering evolution of my manual outbound SDR simulation ([`b2b-sdr-outbound-hubspot-simulation`](https://github.com/DavinGhani/b2b-sdr-outbound-hubspot-simulation)), translating manual qualification and outreach playbooks into deterministic Python code.
+> **Business Context:** **FakturFlow** is a simulated B2B FinTech SaaS (*Spend Management, Automated Invoicing, & Vendor/Tax Reconciliation*) serving mid-market Indonesian companies (30–250 employees) with high invoice volume including digital agencies, logistics/3PL operators, contractors/EPC firms, and distributors. This pipeline replaces repetitive manual SDR account research with deterministic Python workflows, structured LLM reasoning, and idempotent CRM operations.
 
 ---
 
