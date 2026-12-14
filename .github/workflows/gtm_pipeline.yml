@@ -27,10 +27,10 @@ jobs:
 
       - name: Run FakturFlow pipeline
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          APOLLO_API_KEY: ${{ secrets.APOLLO_API_KEY }}
-          HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_ACCESS_TOKEN }}
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API }}
+          APOLLO_API_KEY: ${{ secrets.APOLLO_API}}
+          HUBSPOT_ACCESS_TOKEN: ${{ secrets.HUBSPOT_API }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK}}
           HUBSPOT_PIPELINE_ID: ${{ vars.HUBSPOT_PIPELINE_ID }}
           HUBSPOT_DEAL_STAGE_ID: ${{ vars.HUBSPOT_DEAL_STAGE_ID }}
         run: python -m src.main
