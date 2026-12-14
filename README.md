@@ -1,54 +1,97 @@
-# FakturFlow: Automated Buying-Signal & AI Account Research GTM Pipeline
+<div align="center">
 
-An end-to-end **Go-to-Market (GTM) Engineering pipeline** built with Python, Google Gemini, HubSpot REST APIs, and GitHub Actions. It automates B2B account discovery, website intelligence extraction, Ideal Customer Profile (ICP) scoring, CRM synchronization, and real-time sales alerting on a **$0/month (100% free-tier) infrastructure stack**.
+# ⚡ FakturFlow GTM Pipeline
+### Automated Buying-Signal Detection & AI Account Research Engine
 
-> **Project Context:** **FakturFlow** is a simulated B2B FinTech SaaS (*Spend Management, Automated Invoicing, & Vendor/Tax Reconciliation*) targeting mid-market Indonesian companies (30–250 employees) with high invoice volume—such as digital agencies, logistics/3PL providers, contractors/EPC firms, and distributors. This repository serves as the technical engineering counterpart to my manual outbound SDR simulation ([`b2b-sdr-outbound-hubspot-simulation`](https://github.com/DavinGhani/b2b-sdr-outbound-hubspot-simulation)), translating manual account research and qualification playbooks into deterministic, automated code.
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Google Gemini](https://img.shields.io/badge/Gemini_3.5_Flash--Lite-Structured_Output-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![HubSpot CRM](https://img.shields.io/badge/HubSpot_CRM-REST_API_v3%2Fv4-FF7A59?style=for-the-badge&logo=hubspot&logoColor=white)](https://developers.hubspot.com/)
+[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI%2FCD_Orchestration-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/features/actions)
+[![Tests](https://img.shields.io/badge/Pytest-30_Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](#production-engineering-guardrails)
+
+An end-to-end **Go-to-Market (GTM) Engineering pipeline** that automates B2B account discovery, website intelligence extraction, Ideal Customer Profile (ICP) scoring, CRM synchronization, and real-time sales alerting on a **$0/month (100% free-tier) infrastructure stack**.
+
+</div>
 
 ---
 
-## End-to-End Architecture & Data Flow
+> [!NOTE]
+> **Business Context & Portfolio Continuity:** **FakturFlow** is a simulated B2B FinTech SaaS (*Spend Management, Automated Invoicing, & Vendor/Tax Reconciliation*) serving mid-market Indonesian companies (30–250 employees) with high invoice volume—including digital agencies, logistics/3PL operators, contractors/EPC firms, and distributors. This repository is the programmatic engineering evolution of my manual outbound SDR simulation ([`b2b-sdr-outbound-hubspot-simulation`](https://github.com/DavinGhani/b2b-sdr-outbound-hubspot-simulation)), translating manual qualification and outreach playbooks into deterministic Python code.
 
-```text
-[1. HYBRID SIGNAL INGESTION & LOCAL DEDUPLICATION]
-   ├── Source A: Google News RSS (Indonesian finance/accounting & expansion queries)
-   └── Source B: data/target_accounts.csv (Verified B2B domain queue fallback)
-          │
-          ▼ (Deduplicated against SQLite: data/fakturflow_state.db)
-[2. WEBSITE CONTENT EXTRACTION]
-   └── Jina Reader API (https://r.jina.ai/https://<domain>)
-          │  • Trimmed to <= 4,000 chars | Enforced 3.5s rate-limit delay
-          ▼
-[3. AI ACCOUNT RESEARCH & CALIBRATED ICP SCORING]
-   └── Google Gemini API (gemini-3.5-flash-lite + Pydantic Structured Output)
-          ├── Score < 50   ──> [DISQUALIFIED] (Logged to SQLite & CSV; excluded from CRM)
-          ├── Score 50–74  ──> [TIER 2: Moderate Fit] (Company & Contact in CRM; no Deal)
-          └── Score 75–100 ──> [TIER 1: High Intent] (Full CRM sync + $2,400 Deal + Discord Alert)
-                                    │
-                                    ▼
-[4. FAIL-SAFE CONTACT ENRICHMENT]
-   ├── Tier 1 (Cap: 3 credits/run): Apollo.io API (/mixed_people/api_search + /people/match)
-   └── Tier 2 / Free-Tier Restriction / Cap Reached: Local Faker (id_ID) Synthetic Decision Maker
-          │
-          ▼
-[5. IDEMPOTENT HUBSPOT CRM SYNC (REST API v3/v4)]
-   ├── Search & Upsert Company (4 custom AI/ICP properties + mapped industry enum)
-   ├── Search & Upsert Contact (ai_icebreaker custom property) + v4 Association to Company
-   └── Tier 1 Only: Search & Create Deal ([FakturFlow] - <Company>) + Associations
-          │
-          ▼
-[6. REAL-TIME ALERTING & CI/CD STATE PERSISTENCE]
-   ├── Discord Webhook (Rich Embed alert for newly created Tier 1 Deals)
-   └── GitHub Actions auto-commits updated SQLite state & CSV queue status
+---
+
+## 🏗️ End-to-End Architecture & Data Flow
+
+GitHub natively renders the Mermaid architecture diagram below to illustrate signal ingestion, AI qualification, conditional tier routing, and fail-safe enrichment:
+
+```mermaid
+flowchart TD
+    subgraph S1["1. Hybrid Signal Ingestion & Deduplication"]
+        direction TB
+        A1["📰 Google News RSS<br/><i>Finance & Expansion Signals</i>"] --> B1{"Match Verified Domain &<br/>Check SQLite State"}
+        A2["📄 data/target_accounts.csv<br/><i>Curated B2B Queue Fallback</i>"] --> B1
+        B1 -- "Already Processed" --> SKIP["⏭️ Skip Account"]
+        B1 -- "New Candidate (3–5/run)" --> C1["🌐 Jina Reader API<br/><i>r.jina.ai (&le; 4,000 chars | 3.5s delay)</i>"]
+    end
+
+    subgraph S2["2. AI Account Research & ICP Scoring"]
+        direction TB
+        C1 --> D1["🧠 Google Gemini API<br/><i>gemini-3.5-flash-lite + Pydantic JSON</i>"]
+        D1 --> E1{"Calibrated ICP Score"}
+        E1 -- "Score &lt; 50<br/>(DISQUALIFIED)" --> DQ["🚫 Log to SQLite & CSV<br/><i>Excluded from CRM</i>"]
+        E1 -- "Score 50–74<br/>(TIER 2: Moderate Fit)" --> ENRICH_T2["🎭 Local Faker (id_ID)<br/><i>Synthetic Decision Maker</i>"]
+        E1 -- "Score 75–100<br/>(TIER 1: High Intent)" --> ENRICH_T1{"🔍 Apollo.io API<br/><i>Cap: 3 credits/run</i>"}
+    end
+
+    subgraph S3["3. Fail-Safe Contact Enrichment"]
+        direction TB
+        ENRICH_T1 -- "200 OK + Valid Email" --> CONTACT["✅ Enriched Contact<br/><i>Source: Apollo_API</i>"]
+        ENRICH_T1 -- "403 / 429 / Cap Reached" --> ENRICH_T2
+        ENRICH_T2 --> CONTACT_SYN["🛡️ Enriched Contact<br/><i>Source: Synthetic_Fallback</i>"]
+    end
+
+    subgraph S4["4. Idempotent HubSpot CRM Sync & Alerting"]
+        direction TB
+        CONTACT --> HS_BASE["🏢 Upsert Company & Contact<br/><i>REST API v3 + v4 Association</i>"]
+        CONTACT_SYN --> HS_BASE
+        HS_BASE -- "Tier 2" --> STATE["💾 Persist State to SQLite & CSV<br/><i>GitHub Actions Auto-Commit</i>"]
+        HS_BASE -- "Tier 1 Only" --> DEAL["💰 Idempotent Deal Upsert<br/><i>[FakturFlow] - Company ($2,400)</i>"]
+        DEAL -- "New Deal Created" --> DISCORD["🔔 Discord Webhook<br/><i>Rich Embed Sales Alert</i>"]
+        DEAL --> STATE
+        DISCORD --> STATE
+    end
+
+    style S1 fill:#0f172a,stroke:#334155,color:#f8fafc
+    style S2 fill:#111827,stroke:#374151,color:#f8fafc
+    style S3 fill:#0f172a,stroke:#334155,color:#f8fafc
+    style S4 fill:#111827,stroke:#374151,color:#f8fafc
+    style DEAL fill:#14532d,stroke:#22c55e,color:#f0fdf4
+    style DISCORD fill:#312e81,stroke:#6366f1,color:#eef2ff
+    style DQ fill:#450a0a,stroke:#ef4444,color:#fef2f2
 ```
 
 ---
 
-## Proof of Execution & Visual Walkthrough
+## 🛠️ Tech Stack & Architecture Matrix
+
+| Pipeline Layer | Tool / Service | Engineering Role & Guardrails |
+| :--- | :--- | :--- |
+| **Signal Ingestion** | `feedparser` + CSV Queue | Matches Google News RSS signals strictly against verified domains in `target_accounts.csv`, backfilling remaining daily quota (`3–5 accounts/run`). |
+| **Web Extraction** | Jina Reader API (`r.jina.ai`) | Converts target homepages into clean Markdown (`<= 4,000 chars`) with a mandatory `3.5s` cooldown in a `finally` block to respect the 20 RPM limit. |
+| **AI Research Engine** | `google-genai` (`gemini-3.5-flash-lite`) | Extracts industry, business summary, finance pain points, ICP score (`0–100`), and a tailored 2-sentence icebreaker enforced via **Pydantic** schemas. |
+| **Contact Enrichment** | Apollo.io API + `Faker (id_ID)` | Attempts decision-maker lookup for `Tier 1` accounts (capped at `3 credits/run`) with automatic failover to localized synthetic records when restricted. |
+| **CRM Destination** | HubSpot CRM Free (REST API v3/v4) | Performs idempotent `Search -> PATCH/POST` upserts for Companies, Contacts, and `$2,400` `Tier 1` Deals with programmatic v4 associations. |
+| **Sales Alerting** | Discord Webhook | Dispatches structured Rich Embed notifications to `#fakturflow-alerts` exclusively when a net-new `Tier 1` Deal is created. |
+| **State & CI/CD** | SQLite (`sqlite3`) + GitHub Actions | Tracks `processed_domains` and `pipeline_runs` locally, running daily at `09:00 WIB` with automated Git commits to persist state across runs. |
+
+---
+
+## 📸 Proof of Execution & Visual Walkthrough
 
 ### 1. Automated CI/CD Execution & Selective Tiering (`GitHub Actions`)
 Scheduled daily via CRON (`09:00 WIB`) and triggerable on demand via `workflow_dispatch`. In **Run #6** below, the pipeline evaluated three accounts from the queue, accurately separating high-volume logistics enterprises (`PT SAP Express Tbk` and `PT Lion Express`, **Score 90 / Tier 1**) from a smaller boutique agency (`PT Rajawali Cakra Digdaya`, **Score 65 / Tier 2**, routed to CRM without creating a Deal or triggering a Discord alert), before committing the updated state back to the repository.
 
-![GitHub Actions Pipeline Execution](assets/github-actions.jpg)
+![GitHub Actions Workflow Run](assets/github-actions.png)
 
 ### 2. CRM Account Segmentation (`HubSpot Companies`)
 Processed prospects are upserted into HubSpot with custom properties (`icp_score`, `icp_tier`, `buying_signal`, `ai_research_summary`) and mapped to standard HubSpot industry enums (`Logistics and Supply Chain`, `Marketing and Advertising`), clearly separating **Tier 1 - High Intent** from **Tier 2 - Moderate Fit**.
@@ -70,11 +113,11 @@ Using **PT Toffee International (`toffeedev.com`)** as an example, Gemini extrac
 ### 5. Real-Time Sales Alerting (`Discord Webhook`)
 Whenever a new **Tier 1** Deal is created, the pipeline dispatches a structured Rich Embed to `#fakturflow-alerts` containing the company profile, ICP score, finance pain point, personalized icebreaker, and decision-maker contact details.
 
-![Discord Tier 1 Deal Alert](assets/discord-alert.png)
+![Discord Rich Embed Alert](assets/discord-alert.png)
 
 ---
 
-## Production Engineering Guardrails
+## 🛡️ Production Engineering Guardrails
 
 Rather than relying on fragile no-code connectors, this pipeline enforces explicit reliability and cost-control patterns in Python:
 
@@ -86,9 +129,10 @@ Rather than relying on fragile no-code connectors, this pipeline enforces explic
 
 ---
 
-## Honest Architectural Trade-offs & Free-Tier Constraints
+## ⚖️ Honest Architectural Trade-offs & Free-Tier Constraints
 
-To operate at **$0/month** without paid SaaS subscriptions, the system incorporates deliberate engineering trade-offs:
+> [!IMPORTANT]
+> To operate at **$0/month** without paid SaaS subscriptions, the system incorporates deliberate engineering trade-offs rather than hiding free-tier limitations:
 
 1. **Apollo.io Free Tier (`403`) $\rightarrow$ `Synthetic_Fallback`:** Apollo's REST API endpoints (`/mixed_people/api_search` and `/people/match`) return `403 API_INACCESSIBLE` on free-tier API keys. `ContactEnricher` retains the full production Apollo integration (capped at 3 credits/run) so it activates immediately if a paid API key is supplied, while gracefully failing over to `Faker("id_ID")` to generate localized Indonesian decision-maker records (`nama.depan@companydomain`) and explicitly recording `Enrichment source: Synthetic_Fallback` in HubSpot.
 2. **Hybrid RSS + Curated Seed Queue:** Public Google News RSS feeds yield low daily match volume for niche Indonesian B2B finance hiring signals and only expose news/job-board URLs rather than company domains. `SignalIngestor` matches RSS headlines strictly against verified domains in `data/target_accounts.csv` and backfills remaining daily quota (`3–5 accounts/run`) from `PENDING` rows so Jina Reader never scrapes third-party job portals.
@@ -96,7 +140,7 @@ To operate at **$0/month** without paid SaaS subscriptions, the system incorpora
 
 ---
 
-## Repository Structure
+## 📂 Repository Structure
 
 ```text
 fakturflow-gtm-pipeline/
@@ -125,14 +169,14 @@ fakturflow-gtm-pipeline/
 
 ---
 
-## Local Setup & Quickstart
+## 🚀 Local Setup & Quickstart
 
 ### 1. Prerequisites
 * Python **3.11+**
 * Free accounts & API keys for **Google AI Studio** (`GEMINI_API_KEY`), **HubSpot CRM** (`HUBSPOT_ACCESS_TOKEN`), and a **Discord Channel Webhook** (`DISCORD_WEBHOOK_URL`). Optional: `APOLLO_API_KEY`.
 
 ### 2. HubSpot Custom Properties Setup
-Create the following 5 custom properties in your HubSpot portal (**Settings $\rightarrow$ Properties**) before running the pipeline:
+Create the following 5 custom properties in your HubSpot portal (**Settings** $\rightarrow$ **Properties**) before running the pipeline:
 
 | Object | Internal Name | Label | Field Type |
 | :--- | :--- | :--- | :--- |
@@ -169,5 +213,5 @@ python -m src.main
 
 ### 4. GitHub Actions Automation
 To run automatically in GitHub Actions:
-1. Add `GEMINI_API_KEY`, `APOLLO_API_KEY`, `HUBSPOT_ACCESS_TOKEN`, and `DISCORD_WEBHOOK_URL` under **Settings $\rightarrow$ Secrets and variables $\rightarrow$ Actions**.
-2. Enable **Read and write permissions** under **Settings $\rightarrow$ Actions $\rightarrow$ General $\rightarrow$ Workflow permissions** so the workflow can commit updated SQLite and CSV state files after each run.
+1. Add `GEMINI_API_KEY`, `APOLLO_API_KEY`, `HUBSPOT_ACCESS_TOKEN`, and `DISCORD_WEBHOOK_URL` under **Settings** $\rightarrow$ **Secrets and variables** $\rightarrow$ **Actions**.
+2. Enable **Read and write permissions** under **Settings** $\rightarrow$ **Actions** $\rightarrow$ **General** $\rightarrow$ **Workflow permissions** so the workflow can commit updated SQLite and CSV state files after each run.
