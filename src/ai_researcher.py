@@ -100,10 +100,13 @@ Ideal Customer Profile (ICP) FakturFlow:
 - Sektor prioritas: Agensi kreatif/digital, distributor & logistik (3PL, freight forwarding, ekspedisi), kontraktor/konstruksi/EPC, dan manufaktur ringan dengan volume transaksi faktur klien & vendor tinggi.
 - Tidak cocok (Disqualified): B2C murni, instansi pemerintah, UMKM mikro tanpa kompleksitas B2B, atau konten web tidak relevan/tidak dapat dianalisis.
 
-Aturan penilaian icp_score (0-100):
-- 75-100 (TIER_1): Perusahaan B2B di Indonesia pada sektor prioritas atau dengan volume B2B/proyek/logistik/distribusi tinggi yang jelas membutuhkan otomasi faktur & spend management.
-- 50-74 (TIER_2): Perusahaan B2B potensial namun kecocokan sektor atau skala transaksi masih moderat/kurang eksplisit.
-- 0-49 (DISQUALIFIED): Bukan B2B fit atau sangat kecil relevansinya dengan FakturFlow.
+Aturan penilaian icp_score (0-100) — gunakan bukti eksplisit dalam teks situs, jangan menyimpulkan skala hanya dari industri atau nama perusahaan:
+- 75-100 (TIER_1): Hanya untuk perusahaan B2B Indonesia di sektor prioritas (agensi digital, logistik/3PL, kontraktor/EPC, distributor, atau manufaktur ringan) yang situsnya secara eksplisit membuktikan skala menengah/besar atau kompleksitas operasional tinggi. Bukti dapat berupa klien korporat ternama, jaringan cabang/agen/armada yang luas, proyek multi-vendor atau proyek berskala besar, banyak lokasi/tim, atau volume transaksi faktur yang tinggi. Sebutkan bukti spesifik yang mendasari skor; jangan memberi skor 85 secara default kepada semua agensi atau perusahaan B2B.
+- 85-100: Gunakan hanya bila beberapa bukti skala/kompleksitas kuat terlihat, misalnya jaringan nasional ditambah armada/tim besar atau banyak proyek korporat.
+- 75-84: Gunakan bila ada setidaknya satu bukti eksplisit dan meyakinkan tentang skala menengah serta kompleksitas faktur/vendor, tetapi bukti skala besar tidak lengkap.
+- 50-74 (TIER_2): Perusahaan B2B valid di sektor relevan atau pendukung, tetapi situs menunjukkan tim boutique/kecil, layanan/proyek yang terbatas, atau tidak memberi bukti eksplisit mengenai skala dan kompleksitas faktur/vendor. Bila skala tidak diketahui, jangan menganggapnya besar; gunakan rentang ini.
+- 0-49 (DISQUALIFIED): Bisnis B2C murni (ritel konsumen, F&B/restoran, fashion ritel), UMKM mikro, instansi pemerintah/non-profit, atau konten situs tidak relevan/tidak cukup untuk membuktikan kecocokan B2B.
+- Jangan mengubah skor menjadi TIER_1 hanya karena perusahaan beroperasi di sektor prioritas. Kecocokan sektor tanpa bukti skala/kompleksitas yang eksplisit tetap TIER_2.
 
 Instruksi penulisan:
 - Tulis `business_summary`, `finance_pain_point`, dan `ai_icebreaker` dalam Bahasa Indonesia profesional yang ringkas.
