@@ -145,7 +145,10 @@ def main() -> int:
 
         if failures:
             status = "PARTIAL" if accounts_processed else "FAILED"
-        return 0 if not failures else 1
+        # Partial runs have already persisted successful account state. Return
+        # success so CI reaches its commit/push step; only a fully failed run
+        # should mark the job as failed.
+        return 1 if status == "FAILED" else 0
     except Exception as exc:
         status = "FAILED"
         failures.append(str(exc))

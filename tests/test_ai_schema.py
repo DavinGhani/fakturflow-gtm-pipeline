@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from pydantic import ValidationError
 
-from src.ai_researcher import AIResearcher, AccountResearchResult, ICPTier
+from src.ai_researcher import AIResearcher, AIResearcherError, AccountResearchResult, ICPTier
 
 
 def test_account_research_tier_1_assignment() -> None:
@@ -94,3 +94,52 @@ def test_ai_researcher_parses_structured_json_and_sleeps() -> None:
     assert call_kwargs["config"].response_mime_type == "application/json"
     assert call_kwargs["config"].response_schema is AccountResearchResult
     mock_sleep.assert_called_once_with(5.0)
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_ai_researcher_retries_temporary_statuses_with_bounded_backoff(status: int) -> None:
+    sample_json = '{"is_b2b_fit":true,"detected_industry":"Logistics","icp_score":80,"icp_tier":"TIER_1","business_summary":"Perusahaan B2B.","finance_pain_point":"Rekonsiliasi faktur.","ai_icebreaker":"Kami melihat layanan logistik Anda. Bagaimana tim finance mengelola faktur?"}'
+
+    class TemporaryGeminiError(Exception):
+        def __init__(self, status_code: int) -> None:
+            self.status_code = status_code
+            super().__init__(f"{status_code} temporary error")
+
+    mock_client = MagicMock()
+    mock_client.models.generate_content.side_effect = [
+        TemporaryGeminiError(status),
+        TemporaryGeminiError(503 if status == 429 else 429),
+        SimpleNamespace(text=sample_json),
+    ]
+    researcher = AIResearcher(api_key="dummy-key", rate_limit_seconds=0, client=mock_client)
+
+    with patch("src.ai_researcher.time.sleep") as mock_sleep:
+        result = researcher.research_account(
+            company_name="PT Contoh",
+            domain="contoh.co.id",
+            website_markdown="Perusahaan logistik B2B.",
+        )
+
+    assert result.icp_tier == ICPTier.TIER_1
+    assert mock_client.models.generate_content.call_count == 3
+    assert [call.args[0] for call in mock_sleep.call_args_list] == [5, 10]
+
+
+def test_ai_researcher_stops_after_three_temporary_failures() -> None:
+    class TemporaryGeminiError(Exception):
+        status_code = 503
+
+    mock_client = MagicMock()
+    mock_client.models.generate_content.side_effect = TemporaryGeminiError("UNAVAILABLE")
+    researcher = AIResearcher(api_key="dummy-key", rate_limit_seconds=0, client=mock_client)
+
+    with patch("src.ai_researcher.time.sleep") as mock_sleep:
+        with pytest.raises(AIResearcherError, match="Gagal menganalisis domain"):
+            researcher.research_account(
+                company_name="PT Contoh",
+                domain="contoh.co.id",
+                website_markdown="Perusahaan logistik B2B.",
+            )
+
+    assert mock_client.models.generate_content.call_count == 3
+    assert [call.args[0] for call in mock_sleep.call_args_list] == [5, 10]

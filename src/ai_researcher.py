@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import time
+import re
+import logging
 from enum import Enum
 from typing import Optional
 
@@ -17,6 +19,27 @@ from src.config import (
     TIER_1_MIN_SCORE,
     TIER_2_MIN_SCORE,
 )
+
+logger = logging.getLogger(__name__)
+GEMINI_RETRYABLE_STATUS_CODES = {429, 503}
+GEMINI_MAX_ATTEMPTS = 3
+GEMINI_RETRY_BACKOFF_SECONDS = (5, 10)
+
+
+def _http_status_code(error: Exception) -> Optional[int]:
+    """Extract an HTTP status from google-genai errors across SDK versions."""
+    for value in (
+        getattr(error, "status_code", None),
+        getattr(error, "code", None),
+        getattr(getattr(error, "response", None), "status_code", None),
+    ):
+        try:
+            if value is not None:
+                return int(value)
+        except (TypeError, ValueError):
+            continue
+    match = re.search(r"\b(429|503)\b", str(error))
+    return int(match.group(1)) if match else None
 
 
 class ICPTier(str, Enum):
@@ -130,27 +153,43 @@ class AIResearcher:
         )
 
         try:
-            response = self.client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
-                    response_mime_type="application/json",
-                    response_schema=AccountResearchResult,
-                ),
-            )
-            raw_output = response.text
-            if not raw_output:
-                raise AIResearcherError(
-                    f"Gemini tidak mengembalikan output teks untuk domain '{domain}'."
-                )
-            return AccountResearchResult.model_validate_json(raw_output)
-        except AIResearcherError:
-            raise
-        except Exception as exc:
-            raise AIResearcherError(
-                f"Gagal menganalisis domain '{domain}' dengan Gemini ({self.model}): {exc}"
-            ) from exc
+            for attempt in range(1, GEMINI_MAX_ATTEMPTS + 1):
+                try:
+                    response = self.client.models.generate_content(
+                        model=self.model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=SYSTEM_INSTRUCTION,
+                            response_mime_type="application/json",
+                            response_schema=AccountResearchResult,
+                        ),
+                    )
+                    raw_output = response.text
+                    if not raw_output:
+                        raise AIResearcherError(
+                            f"Gemini tidak mengembalikan output teks untuk domain '{domain}'."
+                        )
+                    return AccountResearchResult.model_validate_json(raw_output)
+                except AIResearcherError:
+                    raise
+                except Exception as exc:
+                    status_code = _http_status_code(exc)
+                    if status_code in GEMINI_RETRYABLE_STATUS_CODES and attempt < GEMINI_MAX_ATTEMPTS:
+                        delay = GEMINI_RETRY_BACKOFF_SECONDS[attempt - 1]
+                        logger.warning(
+                            "Gemini mengembalikan HTTP %s untuk %s; percobaan %s/%s dalam %ss.",
+                            status_code,
+                            domain,
+                            attempt + 1,
+                            GEMINI_MAX_ATTEMPTS,
+                            delay,
+                        )
+                        time.sleep(delay)
+                        continue
+                    raise AIResearcherError(
+                        f"Gagal menganalisis domain '{domain}' dengan Gemini ({self.model}): {exc}"
+                    ) from exc
+            raise AIResearcherError(f"Gemini gagal menganalisis domain '{domain}' setelah retry.")
         finally:
             if self.rate_limit_seconds > 0:
                 time.sleep(self.rate_limit_seconds)
